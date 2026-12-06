@@ -66,6 +66,36 @@
       text-align: center;
     }
   }
+  /* Fixed customer information */
+  .customer-card {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: white;
+  }
+
+  /* Loan details remain visible */
+  .loan-card .card-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* Only schedules are scrollable */
+  .loan-schedules {
+    max-height: 350px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px;
+    border-radius: 12px;
+    background: #f8f9fa;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Smooth scrolling */
+  .loan-schedules {
+    overscroll-behavior: contain;
+  }
 </style>
 
 <div class="container mt-3">
@@ -369,260 +399,266 @@
         </div>
         <h6>Schedule</h6>
 
-        <div class="row g-2">
-          {% for sched in loan.schedules.all %}
+        <div class="loan-schedules">
+          <div class="row g-2">
+            {% for sched in loan.schedules.all %}
 
-          <div class="col-12">
-            {% if sched.is_paid %}
+            <div class="col-12">
+              {% if sched.is_paid %}
 
-            <div class="schedule-box bg-success text-white">
-              <strong>{{ forloop.counter }}.</strong>
-              {{ sched.date }} - {{ sched.amount|peso }}
-
-              <br />
-
-              {% if sched.paid_at %}
-              <strong class="text-warning">Paid on</strong>
-              {{ sched.paid_at|date:"Y-m-d H:i" }} {% endif %}
-            </div>
-
-            {% elif sched.paid_amount > 0 %}
-
-            <div
-              class="schedule-box bg-info text-white d-flex justify-content-between align-items-center"
-            >
-              <div>
+              <div class="schedule-box bg-success text-white">
                 <strong>{{ forloop.counter }}.</strong>
-
-                <input
-                  type="checkbox"
-                  class="schedule-checkbox"
-                  value="{{ sched.pk }}"
-                />
-
-                {{ sched.date }} - {{ sched.paid_amount|peso }}/{{
-                sched.amount|peso }} {% if sched.paid_at %}
-                <br />
-                <small class="text-white">
-                  <strong>Partial payment made on:</strong>
-                  {{ sched.paid_at|date:"M d, Y - h:i A" }}
-                </small>
-                {% endif %}
-              </div>
-
-              <a
-                href="{% url 'mark_payment_paid' sched.pk %}"
-                class="btn btn-sm btn-light"
-              >
-                Pay
-              </a>
-            </div>
-
-            {% else %}
-
-            <div
-              class="schedule-box bg-warning text-dark d-flex justify-content-between align-items-center"
-            >
-              <div>
-                <strong>{{ forloop.counter }}.</strong>
-                <input
-                  type="checkbox"
-                  class="schedule-checkbox"
-                  value="{{ sched.pk }}"
-                />
-
                 {{ sched.date }} - {{ sched.amount|peso }}
+
+                <br />
+
+                {% if sched.paid_at %}
+                <strong class="text-warning">Paid on</strong>
+                {{ sched.paid_at|date:"Y-m-d H:i" }} {% endif %}
               </div>
 
-              <a
-                href="{% url 'mark_payment_paid' sched.pk %}"
-                class="btn btn-sm btn-light"
+              {% elif sched.paid_amount > 0 %}
+
+              <div
+                class="schedule-box bg-info text-white d-flex justify-content-between align-items-center"
               >
-                Pay
-              </a>
+                <div>
+                  <strong>{{ forloop.counter }}.</strong>
+
+                  <input
+                    type="checkbox"
+                    class="schedule-checkbox"
+                    value="{{ sched.pk }}"
+                  />
+
+                  {{ sched.date }} - {{ sched.paid_amount|peso }}/{{
+                  sched.amount|peso }} {% if sched.paid_at %}
+                  <br />
+                  <small class="text-white">
+                    <strong>Partial payment made on:</strong>
+                    {{ sched.paid_at|date:"M d, Y - h:i A" }}
+                  </small>
+                  {% endif %}
+                </div>
+
+                <a
+                  href="{% url 'mark_payment_paid' sched.pk %}"
+                  class="btn btn-sm btn-light"
+                >
+                  Pay
+                </a>
+              </div>
+
+              {% else %}
+
+              <div
+                class="schedule-box bg-warning text-dark d-flex justify-content-between align-items-center"
+              >
+                <div>
+                  <strong>{{ forloop.counter }}.</strong>
+                  <input
+                    type="checkbox"
+                    class="schedule-checkbox"
+                    value="{{ sched.pk }}"
+                  />
+
+                  {{ sched.date }} - {{ sched.amount|peso }}
+                </div>
+
+                <a
+                  href="{% url 'mark_payment_paid' sched.pk %}"
+                  class="btn btn-sm btn-light"
+                >
+                  Pay
+                </a>
+              </div>
+
+              {% endif %}
             </div>
 
-            {% endif %}
+            {% endfor %}
           </div>
+        </div>
+      </div>
+    </div>
 
-          {% endfor %}
+    {% empty %}
+
+    <p class="text-muted">No loans found.</p>
+
+    {% endfor %}
+  </div>
+
+  <div class="modal fade" id="confirmBulkModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Confirm Payment</h5>
+
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="modal"
+          ></button>
+        </div>
+
+        <div class="modal-body">Mark all selected schedules as paid?</div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-bs-dismiss="modal"
+          >
+            Cancel
+          </button>
+
+          <button type="button" id="confirmBulkPay" class="btn btn-success">
+            Confirm
+          </button>
         </div>
       </div>
     </div>
   </div>
+  <div
+    class="toast position-fixed bottom-0 end-0 m-3"
+    id="successToast"
+    role="alert"
+  >
+    <div class="toast-header">
+      <strong class="me-auto">Success</strong>
 
-  {% empty %}
-
-  <p class="text-muted">No loans found.</p>
-
-  {% endfor %}
-</div>
-
-<div class="modal fade" id="confirmBulkModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Confirm Payment</h5>
-
-        <button
-          type="button"
-          class="btn-close"
-          data-bs-dismiss="modal"
-        ></button>
-      </div>
-
-      <div class="modal-body">Mark all selected schedules as paid?</div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-          Cancel
-        </button>
-
-        <button type="button" id="confirmBulkPay" class="btn btn-success">
-          Confirm
-        </button>
-      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
     </div>
-  </div>
-</div>
-<div
-  class="toast position-fixed bottom-0 end-0 m-3"
-  id="successToast"
-  role="alert"
->
-  <div class="toast-header">
-    <strong class="me-auto">Success</strong>
 
-    <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+    <div class="toast-body">Selected schedules marked as paid.</div>
   </div>
 
-  <div class="toast-body">Selected schedules marked as paid.</div>
-</div>
+  <script>
+    function toggleEditContact() {
+      document.getElementById("contactDisplay").classList.toggle("d-none");
+      document.getElementById("contactEditForm").classList.toggle("d-none");
+    }
 
-<script>
-  function toggleEditContact() {
-    document.getElementById("contactDisplay").classList.toggle("d-none");
-    document.getElementById("contactEditForm").classList.toggle("d-none");
-  }
+    document.addEventListener("DOMContentLoaded", function () {
+      // Handle every loan card independently
+      document.querySelectorAll(".loan-card").forEach(function (card) {
+        const selectAll = card.querySelector(".select-all-schedules");
+        const bulkBtn = card.querySelector(".bulk-pay-btn");
 
-  document.addEventListener("DOMContentLoaded", function () {
-    // Handle every loan card independently
-    document.querySelectorAll(".loan-card").forEach(function (card) {
-      const selectAll = card.querySelector(".select-all-schedules");
-      const bulkBtn = card.querySelector(".bulk-pay-btn");
+        if (!selectAll || !bulkBtn) return;
 
-      if (!selectAll || !bulkBtn) return;
+        function updateButtonState() {
+          const checked = card.querySelectorAll(".schedule-checkbox:checked");
 
-      function updateButtonState() {
-        const checked = card.querySelectorAll(".schedule-checkbox:checked");
+          bulkBtn.disabled = checked.length === 0;
+        }
 
-        bulkBtn.disabled = checked.length === 0;
-      }
-
-      // Select all only inside this loan
-      selectAll.addEventListener("change", function () {
-        card.querySelectorAll(".schedule-checkbox").forEach((cb) => {
-          cb.checked = this.checked;
-        });
-
-        updateButtonState();
-      });
-
-      // Individual checkbox change
-      card.querySelectorAll(".schedule-checkbox").forEach((cb) => {
-        cb.addEventListener("change", function () {
-          const allBoxes = card.querySelectorAll(".schedule-checkbox");
-
-          const checkedBoxes = card.querySelectorAll(
-            ".schedule-checkbox:checked",
-          );
-
-          selectAll.checked =
-            allBoxes.length > 0 && allBoxes.length === checkedBoxes.length;
+        // Select all only inside this loan
+        selectAll.addEventListener("change", function () {
+          card.querySelectorAll(".schedule-checkbox").forEach((cb) => {
+            cb.checked = this.checked;
+          });
 
           updateButtonState();
         });
+
+        // Individual checkbox change
+        card.querySelectorAll(".schedule-checkbox").forEach((cb) => {
+          cb.addEventListener("change", function () {
+            const allBoxes = card.querySelectorAll(".schedule-checkbox");
+
+            const checkedBoxes = card.querySelectorAll(
+              ".schedule-checkbox:checked",
+            );
+
+            selectAll.checked =
+              allBoxes.length > 0 && allBoxes.length === checkedBoxes.length;
+
+            updateButtonState();
+          });
+        });
+
+        // Bulk pay button
+        bulkBtn.addEventListener("click", function () {
+          const ids = [
+            ...card.querySelectorAll(".schedule-checkbox:checked"),
+          ].map((cb) => cb.value);
+
+          if (ids.length === 0) {
+            alert("Please select schedules first.");
+            return;
+          }
+
+          if (!confirm("Mark selected schedules as paid?")) {
+            return;
+          }
+
+          fetch("{% url 'bulk_mark_paid' %}", {
+            method: "POST",
+            headers: {
+              "X-CSRFToken": "{{ csrf_token }}",
+            },
+            body: new URLSearchParams({
+              schedule_ids: ids.join(","),
+            }),
+          })
+            .then((r) => r.json())
+            .then((data) => {
+              if (data.success) {
+                location.reload();
+              } else {
+                alert("Something went wrong.");
+              }
+            });
+        });
       });
+    });
 
-      // Bulk pay button
-      bulkBtn.addEventListener("click", function () {
-        const ids = [
-          ...card.querySelectorAll(".schedule-checkbox:checked"),
-        ].map((cb) => cb.value);
+    document
+      .getElementById("bulkPayForm")
+      .addEventListener("submit", function (e) {
+        e.preventDefault();
 
-        if (ids.length === 0) {
-          alert("Please select schedules first.");
+        if (!confirm("Mark all selected schedules as paid?")) {
           return;
         }
 
-        if (!confirm("Mark selected schedules as paid?")) {
-          return;
-        }
+        const form = this;
 
-        fetch("{% url 'bulk_mark_paid' %}", {
+        fetch(form.action, {
           method: "POST",
+          body: new FormData(form),
           headers: {
-            "X-CSRFToken": "{{ csrf_token }}",
+            "X-Requested-With": "XMLHttpRequest",
           },
-          body: new URLSearchParams({
-            schedule_ids: ids.join(","),
-          }),
         })
-          .then((r) => r.json())
+          .then((response) => response.json())
           .then((data) => {
             if (data.success) {
-              location.reload();
-            } else {
-              alert("Something went wrong.");
+              document
+                .querySelectorAll(".schedule-checkbox:checked")
+                .forEach((cb) => {
+                  cb.closest(".schedule-box").classList.remove(
+                    "bg-warning",
+                    "text-dark",
+                  );
+
+                  cb.closest(".schedule-box").classList.add(
+                    "bg-success",
+                    "text-white",
+                  );
+
+                  cb.disabled = true;
+                });
+
+              form.style.display = "none";
+
+              alert("Schedules marked as paid.");
             }
           });
       });
-    });
-  });
+  </script>
 
-  document
-    .getElementById("bulkPayForm")
-    .addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      if (!confirm("Mark all selected schedules as paid?")) {
-        return;
-      }
-
-      const form = this;
-
-      fetch(form.action, {
-        method: "POST",
-        body: new FormData(form),
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-        },
-      })
-        .then((response) => response.json())
-        .then((data) => {
-          if (data.success) {
-            document
-              .querySelectorAll(".schedule-checkbox:checked")
-              .forEach((cb) => {
-                cb.closest(".schedule-box").classList.remove(
-                  "bg-warning",
-                  "text-dark",
-                );
-
-                cb.closest(".schedule-box").classList.add(
-                  "bg-success",
-                  "text-white",
-                );
-
-                cb.disabled = true;
-              });
-
-            form.style.display = "none";
-
-            alert("Schedules marked as paid.");
-          }
-        });
-    });
-</script>
-
-{% endblock %}
+  {% endblock %}
+</div>

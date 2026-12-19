@@ -276,7 +276,7 @@
         <h6>Schedule</h6>
 
         <div class="row g-2">
-          {% for sched in e_loan.schedules.all %}
+          {% for sched in e_loan.schedules.all reversed%}
 
           <div class="col-12">
             {% if sched.is_paid %}
@@ -339,7 +339,7 @@
 
   {% for loan in loans %}
 
-  <div class="loan-card card">
+  <div class="loan-card card" data-loan-id="{{ loan.id }}">
     <div
       class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap"
     >
@@ -601,6 +601,7 @@
             },
             body: new URLSearchParams({
               schedule_ids: ids.join(","),
+              loan_id: card.dataset.loanId,
             }),
           })
             .then((r) => r.json())

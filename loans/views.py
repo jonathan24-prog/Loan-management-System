@@ -952,58 +952,55 @@ def bulk_mark_paid(request):
     ids = request.POST.get("schedule_ids", "").split(",")
     ids = [i.strip() for i in ids if i.strip()]
 
+    loan_id = request.POST.get("loan_id")
+
+    if not ids or not loan_id:
+        return JsonResponse({
+            "success": False,
+            "message": "Missing loan or schedule selection."
+        }, status=400)
+
+    # Verify the selected loan exists
+    loan = get_object_or_404(Loan, pk=loan_id)
+
+    # IMPORTANT: Only schedules belonging to this loan
     schedules = (
         PaymentSchedule.objects
-        .select_related("loan")
+        .select_for_update()
         .filter(
             id__in=ids,
+            loan_id=loan.id,
             is_paid=False
         )
     )
 
-    if not schedules.exists():
-        return JsonResponse({
-            "success": True,
-            "updated": 0
-        })
-
-    loan_deductions = defaultdict(Decimal)
     updated = 0
+    total_deduction = Decimal("0.00")
     now = timezone.now()
 
     for sched in schedules:
-
-        # Amount still unpaid on this schedule
         remaining = sched.amount - sched.paid_amount
 
         if remaining <= 0:
             continue
 
-        # Deduct only the remaining unpaid amount
-        loan_deductions[sched.loan_id] += remaining
+        total_deduction += remaining
 
-        # Mark schedule fully paid
         sched.paid_amount = sched.amount
         sched.is_paid = True
         sched.paid_at = now
 
-        sched.save(
-            update_fields=[
-                "paid_amount",
-                "is_paid",
-                "paid_at"
-            ]
-        )
+        sched.save(update_fields=[
+            "paid_amount",
+            "is_paid",
+            "paid_at"
+        ])
 
         updated += 1
 
-    # Update loan balances
-    loans = Loan.objects.filter(id__in=loan_deductions.keys())
-
-    for loan in loans:
-        deduction = loan_deductions[loan.id]
-
-        loan.remaining_balance -= deduction
+    # Update ONLY the selected loan
+    if total_deduction > 0:
+        loan.remaining_balance -= total_deduction
 
         if loan.remaining_balance < 0:
             loan.remaining_balance = Decimal("0.00")
